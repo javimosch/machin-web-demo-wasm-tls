@@ -1,0 +1,15 @@
+// server.src — serves the SPA shell + its own compiled app.wasm, both over
+// native TLS (serve_tls). No reverse proxy, no separate static file server:
+// one machin binary is the whole stack, HTTPS included.
+
+func handle(req) (res) {
+	if req.path == "/app.wasm" {
+		res = ok_wasm(read_file_bytes("app.wasm"))
+		return
+	}
+	res = ok_html(read_file("index.html"))
+}
+
+func main() {
+	serve_tls(8445, "server.crt", "server.key", func(req) { return handle(req) })
+}

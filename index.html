@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>machin · wasm over native TLS</title>
+<style>
+  :root { color-scheme: dark; }
+  body {
+    margin: 0; min-height: 100vh; display: grid; place-items: center;
+    font: 16px/1.5 system-ui, sans-serif; color: #e6e6f0;
+    background: radial-gradient(120% 120% at 50% 0%, #101a2e 0%, #08080f 60%);
+  }
+  .card {
+    width: min(420px, 92vw); padding: 26px 30px 30px; border-radius: 16px;
+    background: #0f1525; border: 1px solid #233055; box-shadow: 0 20px 60px -20px #000;
+  }
+  h1 { margin: 0 0 12px; font-size: 18px; color: #6fa8ff; letter-spacing: .3px; }
+  .stats { display: flex; gap: 24px; margin-bottom: 14px; }
+  .stat .k { font-size: 12px; color: #7d88a6; text-transform: uppercase; letter-spacing: .5px; }
+  .stat .v { font-size: 34px; font-weight: 800; line-height: 1;
+    background: linear-gradient(90deg, #66e0ff, #8b9bff); -webkit-background-clip: text;
+    background-clip: text; color: transparent; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  button { padding: 9px 14px; font-size: 14px; font-weight: 700; cursor: pointer;
+    border-radius: 9px; border: 1px solid #324a7a; background: #1a2545; color: #e6e6f0; }
+  button:hover { background: #223160; }
+  button.primary { background: #2546a0; border-color: #3a63c8; }
+  .tag { margin-top: 16px; font-size: 12px; color: #6b76a0; text-align: center; }
+  code { color: #6fa8ff; }
+  .flash { animation: fl .5s ease; }
+  @keyframes fl { from { background: #2e6cff88; } to {} }
+</style>
+</head>
+<body>
+  <main class="card">
+    <h1>machin · wasm served over native TLS</h1>
+    <div id="app"></div>
+    <div class="row">
+      <button id="dec">− dec</button>
+      <button id="inc" class="primary">+ inc</button>
+    </div>
+    <div class="tag">this page AND <code>app.wasm</code> are served by one machin binary over HTTPS — no reverse proxy, no Node</div>
+  </main>
+
+<script type="module">
+  let memory;
+  const dec = new TextDecoder();
+  const cstr = (p) => { const b = new Uint8Array(memory.buffer); let e = p; while (b[e]) e++; return dec.decode(b.subarray(p, e)); };
+  const flash = (el) => { if (!el) return; el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); };
+
+  const imports = {
+    env: {
+      dom_mount: (r, h) => { document.getElementById(cstr(r)).innerHTML = cstr(h); },
+      dom_patch: (s, v) => { const el = document.querySelector(`[data-s="${cstr(s)}"]`); if (el) { el.textContent = cstr(v); flash(el); } },
+      // reactive.src declares the full DOM-op import set unconditionally, so
+      // these three must be satisfied even though this counter never calls
+      // list() — wasm import resolution happens at link time, not lazily.
+      list_insert: () => {},
+      list_remove: () => {},
+      list_order: () => {},
+    },
+    wasi_snapshot_preview1: { fd_write: () => 0, fd_seek: () => 0, fd_close: () => 0, fd_fdstat_get: () => 0 },
+  };
+
+  const { instance } = await WebAssembly.instantiateStreaming(fetch('./app.wasm'), imports);
+  memory = instance.exports.memory;
+  instance.exports._initialize?.();
+
+  document.getElementById('inc').onclick = () => instance.exports.inc();
+  document.getElementById('dec').onclick = () => instance.exports.dec();
+  instance.exports.start();
+</script>
+</body>
+</html>

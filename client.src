@@ -1,0 +1,22 @@
+// client.src — a small reactive counter (signal + computed), compiled to
+// wasm and served BY the same binary that hosts it, over native TLS.
+
+var n_sig = 0
+var doubled_sig = 0
+
+export func start() {
+	n_sig = signal(0)
+	doubled_sig = computed(func() {
+		return get(n_sig) * 2
+	})
+	mount("app",
+		"<div class=stats>"+
+			"<div class=stat><div class=k>count</div><div class=v>"+
+			slot("count", func() { return str(get(n_sig)) })+"</div></div>"+
+			"<div class=stat><div class=k>doubled</div><div class=v>"+
+			slot("doubled", func() { return str(get(doubled_sig)) })+"</div></div>"+
+			"</div>")
+}
+
+export func inc() { set(n_sig, get(n_sig)+1) }
+export func dec() { set(n_sig, get(n_sig)-1) }
